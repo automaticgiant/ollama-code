@@ -214,6 +214,16 @@ In addition to a project settings file, a project's `.gemini` directory can cont
     ```json
     "enableOpenAILogging": true
     ```
+- **`ollama.timeoutMs`** (number):
+  - **Description:** Overrides the default 120 000 ms request timeout used for OpenAI/Ollama-compatible API calls. Useful for very large prompts or models that take a long time to produce the first token.
+  - **Default:** `120000` (2 minutes) if not set.
+  - **Example:**
+
+    ```json
+    "ollama": {
+      "timeoutMs": 86400000
+    }
+    ```
 
 ### Example `settings.json`:
 
@@ -272,6 +282,9 @@ The CLI automatically loads environment variables from an `.env` file. The loadi
   - Specifies the default Gemini model to use.
   - Overrides the hardcoded default
   - Example: `export GEMINI_MODEL="gemini-2.5-flash"`
+- **`OPENAI_TIMEOUT_MS`** / **`OLLAMA_TIMEOUT_MS`**:
+  - Sets the request timeout (in milliseconds) for OpenAI/Ollama-compatible calls. `OPENAI_TIMEOUT_MS` takes precedence if both are defined.
+  - Example: `export OPENAI_TIMEOUT_MS=86400000`
 - **`GOOGLE_API_KEY`**:
   - Your Google Cloud API key.
   - Required for using Vertex AI in express mode.
@@ -354,6 +367,8 @@ Arguments passed directly when running the CLI can override other configurations
   - Displays the version of the CLI.
 - **`--openai-logging`**:
   - Enables logging of OpenAI API calls for debugging and analysis. This flag overrides the `enableOpenAILogging` setting in `settings.json`.
+- **`--openai-timeout-ms <milliseconds>`**:
+  - Overrides the request timeout for OpenAI/Ollama-compatible calls for the current session. Accepts a non-negative integer (e.g., `86400000` for one day).
 
 ## Context Files (Hierarchical Instructional Context)
 

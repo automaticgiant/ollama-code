@@ -167,6 +167,25 @@ describe('Server Config (config.ts)', () => {
       expect(config.getModel()).toBe(newModel); // getModel() should return the updated model
       expect(GeminiClient).toHaveBeenCalledWith(config);
     });
+
+    it('should apply configured timeout when provided', async () => {
+      const timeoutMs = 86400000;
+      const config = new Config({
+        ...baseParams,
+        contentGeneratorTimeoutMs: timeoutMs,
+      });
+      const mockContentConfig = {
+        model: MODEL,
+      };
+
+      (createContentGeneratorConfig as Mock).mockResolvedValueOnce(
+        mockContentConfig,
+      );
+
+      await config.refreshAuth(AuthType.USE_OPENAI);
+
+      expect(config.getContentGeneratorConfig().timeout).toBe(timeoutMs);
+    });
   });
 
   it('Config constructor should store userMemory correctly', () => {

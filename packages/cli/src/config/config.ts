@@ -35,6 +35,27 @@ const logger = {
   error: (...args: any[]) => console.error('[ERROR]', ...args),
 };
 
+function parseTimeoutMs(
+  value: unknown,
+  sourceDescription: string,
+): number | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+
+  const numeric =
+    typeof value === 'number' ? value : Number.parseFloat(String(value));
+
+  if (!Number.isFinite(numeric) || numeric < 0) {
+    logger.warn(
+      `Ignoring invalid timeout value "${value}" from ${sourceDescription}. Expected a non-negative number.`,
+    );
+    return undefined;
+  }
+
+  return numeric;
+}
+
 export interface CliArgs {
   model: string | undefined;
   sandbox: boolean | string | undefined;
@@ -59,6 +80,7 @@ export interface CliArgs {
   openaiLogging: boolean | undefined;
   openaiApiKey: string | undefined;
   openaiBaseUrl: string | undefined;
+  openaiTimeoutMs: number | undefined;
 }
 
 export async function parseArguments(): Promise<CliArgs> {
@@ -197,6 +219,11 @@ export async function parseArguments(): Promise<CliArgs> {
       type: 'string',
       description: 'OpenAI base URL (for custom endpoints)',
     })
+    .option('openai-timeout-ms', {
+      type: 'number',
+      description:
+        'Timeout in milliseconds for OpenAI/Ollama streaming requests (overrides settings and environment)',
+    })
 
     .version(await getCliVersion()) // This will enable the --version flag based on package.json
     .alias('v', 'version')
@@ -330,6 +357,29 @@ export async function loadCliConfig(
 
   const sandboxConfig = await loadSandboxConfig(settings, argv);
 
+  const cliTimeoutMs = parseTimeoutMs(
+    argv.openaiTimeoutMs,
+    '--openai-timeout-ms flag',
+  );
+  let envTimeoutMs: number | undefined;
+  if (process.env.OPENAI_TIMEOUT_MS !== undefined) {
+    envTimeoutMs = parseTimeoutMs(
+      process.env.OPENAI_TIMEOUT_MS,
+      'environment variable OPENAI_TIMEOUT_MS',
+    );
+  } else if (process.env.OLLAMA_TIMEOUT_MS !== undefined) {
+    envTimeoutMs = parseTimeoutMs(
+      process.env.OLLAMA_TIMEOUT_MS,
+      'environment variable OLLAMA_TIMEOUT_MS',
+    );
+  }
+  const settingsTimeoutMs = parseTimeoutMs(
+    settings.ollama?.timeoutMs,
+    'settings.ollama.timeoutMs',
+  );
+  const contentGeneratorTimeoutMs =
+    cliTimeoutMs ?? envTimeoutMs ?? settingsTimeoutMs;
+
   return new Config({
     sessionId,
     embeddingModel: DEFAULT_GEMINI_EMBEDDING_MODEL,
@@ -393,6 +443,7 @@ export async function loadCliConfig(
       (typeof argv.openaiLogging === 'undefined'
         ? settings.enableOpenAILogging
         : argv.openaiLogging) ?? false,
+    contentGeneratorTimeoutMs,
     sampling_params: settings.sampling_params,
   });
 }

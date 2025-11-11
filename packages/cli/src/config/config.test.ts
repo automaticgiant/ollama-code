@@ -50,14 +50,20 @@ vi.mock('@tcsenpai/ollama-code', async () => {
     ),
     Config: class MockConfig extends actualServer.Config {
       private enableOpenAILogging: boolean;
+      private timeoutMs?: number;
 
       constructor(params: ConfigParameters) {
         super(params);
         this.enableOpenAILogging = params.enableOpenAILogging ?? false;
+        this.timeoutMs = params.contentGeneratorTimeoutMs;
       }
 
       getEnableOpenAILogging(): boolean {
         return this.enableOpenAILogging;
+      }
+
+      getContentGeneratorTimeoutMs(): number | undefined {
+        return this.timeoutMs;
       }
 
       // Override other methods to ensure they work correctly
@@ -242,6 +248,52 @@ describe('loadCliConfig', () => {
     const settings: Settings = { showMemoryUsage: false };
     const config = await loadCliConfig(settings, [], 'test-session', argv);
     expect(config.getShowMemoryUsage()).toBe(true);
+  });
+
+  it('should prioritize CLI timeout over environment and settings', async () => {
+    process.argv = ['node', 'script.js', '--openai-timeout-ms', '86400000'];
+    const argv = await parseArguments();
+    process.env.OPENAI_TIMEOUT_MS = '60000';
+    const settings: Settings = { ollama: { timeoutMs: 30000 } };
+    const config = await loadCliConfig(settings, [], 'test-session', argv);
+    expect(
+      (
+        config as unknown as {
+          getContentGeneratorTimeoutMs(): number | undefined;
+        }
+      ).getContentGeneratorTimeoutMs(),
+    ).toBe(86400000);
+  });
+
+  it('should use environment timeout when CLI flag is absent', async () => {
+    process.argv = ['node', 'script.js'];
+    process.env.OPENAI_TIMEOUT_MS = '123456';
+    const argv = await parseArguments();
+    const settings: Settings = { ollama: { timeoutMs: 789 } };
+    const config = await loadCliConfig(settings, [], 'test-session', argv);
+    expect(
+      (
+        config as unknown as {
+          getContentGeneratorTimeoutMs(): number | undefined;
+        }
+      ).getContentGeneratorTimeoutMs(),
+    ).toBe(123456);
+  });
+
+  it('should fall back to settings timeout when no CLI or environment override exists', async () => {
+    process.argv = ['node', 'script.js'];
+    delete process.env.OPENAI_TIMEOUT_MS;
+    delete process.env.OLLAMA_TIMEOUT_MS;
+    const argv = await parseArguments();
+    const settings: Settings = { ollama: { timeoutMs: 456789 } };
+    const config = await loadCliConfig(settings, [], 'test-session', argv);
+    expect(
+      (
+        config as unknown as {
+          getContentGeneratorTimeoutMs(): number | undefined;
+        }
+      ).getContentGeneratorTimeoutMs(),
+    ).toBe(456789);
   });
 });
 

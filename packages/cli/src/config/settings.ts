@@ -58,6 +58,7 @@ export interface OllamaConfig {
   baseUrl?: string;
   model?: string;
   apiKey?: string;
+  timeoutMs?: number;
 }
 
 export interface Settings {
@@ -296,6 +297,13 @@ export function loadOllamaConfig(): OllamaConfig {
       }
       if (config.apiKey && !process.env.OLLAMA_API_KEY && !process.env.OPENAI_API_KEY) {
         process.env.OLLAMA_API_KEY = config.apiKey;
+      }
+      if (
+        config.timeoutMs !== undefined &&
+        process.env.OPENAI_TIMEOUT_MS === undefined &&
+        process.env.OLLAMA_TIMEOUT_MS === undefined
+      ) {
+        process.env.OPENAI_TIMEOUT_MS = String(config.timeoutMs);
       }
       
       return config;

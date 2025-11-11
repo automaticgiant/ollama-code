@@ -145,6 +145,7 @@ export interface ConfigParameters {
   noBrowser?: boolean;
   ideMode?: boolean;
   enableOpenAILogging?: boolean;
+  contentGeneratorTimeoutMs?: number;
   sampling_params?: {
     top_p?: number;
     top_k?: number;
@@ -195,6 +196,7 @@ export class Config {
   private readonly noBrowser: boolean;
   private readonly ideMode: boolean;
   private readonly enableOpenAILogging: boolean;
+  private readonly contentGeneratorTimeoutMs?: number;
   private readonly sampling_params?: {
     top_p?: number;
     top_k?: number;
@@ -257,6 +259,7 @@ export class Config {
     this.noBrowser = params.noBrowser ?? false;
     this.ideMode = params.ideMode ?? false;
     this.enableOpenAILogging = params.enableOpenAILogging ?? false;
+    this.contentGeneratorTimeoutMs = params.contentGeneratorTimeoutMs;
     this.sampling_params = params.sampling_params;
 
     if (params.contextFileName) {
@@ -295,6 +298,10 @@ export class Config {
     // Set sampling parameters from config if available
     if (this.sampling_params) {
       this.contentGeneratorConfig.samplingParams = this.sampling_params;
+    }
+
+    if (this.contentGeneratorTimeoutMs !== undefined) {
+      this.contentGeneratorConfig.timeout = this.contentGeneratorTimeoutMs;
     }
 
     this.geminiClient = new GeminiClient(this);
